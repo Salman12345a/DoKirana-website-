@@ -68,6 +68,18 @@ const config = {
       link: '/api/operators-club/partner/link',
       unlink: '/api/operators-club/partner/unlink',
     },
+
+    // ── State Operations Lead (SOL) API ──
+    sol: {
+      authInitiate: '/api/sol/auth/initiate-login',
+      authVerify: '/api/sol/auth/verify-login',
+      authRefresh: '/api/sol/auth/refresh-token',
+      profile: '/api/sol/me/profile',
+      dashboard: '/api/sol/me/dashboard',
+      entities: '/api/sol/me/entities',
+      lookup: '/api/sol/me/lookup',
+      approve: '/api/sol/me/approve',
+    },
   },
   
   // Authentication
@@ -82,6 +94,11 @@ const config = {
     operatorTokenKey: 'operatorAccessToken',
     operatorTokenExpiryKey: 'operatorTokenExpiry',
     operatorDataKey: 'operatorData',
+
+    // SOL auth - completely separate keys, zero collision with admin or operator
+    solTokenKey: 'solAccessToken',
+    solTokenExpiryKey: 'solTokenExpiry',
+    solDataKey: 'solData',
   },
   
   // Feature flags

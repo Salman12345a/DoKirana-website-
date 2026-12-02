@@ -42,6 +42,13 @@ import OperatorSettlements from "./pages/operator/OperatorSettlements";
 import OperatorGuard from "./components/operator/OperatorGuard";
 import OperatorLayout from "./components/operator/OperatorLayout";
 
+// SOL (State Operations Lead) imports
+import SolLogin from "./pages/sol/SolLogin";
+import SolDashboard from "./pages/sol/SolDashboard";
+import SolApprovals from "./pages/sol/SolApprovals";
+import SolGuard from "./components/sol/SolGuard";
+import SolLayout from "./components/sol/SolLayout";
+
 const queryClient = new QueryClient();
 
 // Helper component to check for existing session and redirect if needed
@@ -171,6 +178,30 @@ const App = () => (
                     <OperatorProfile />
                   </OperatorLayout>
                 </OperatorGuard>
+              }
+            />
+
+            {/* SOL (State Operations Lead) Routes */}
+            <Route path="/sol" element={<Navigate to="/sol/login" replace />} />
+            <Route path="/sol/login" element={<SolLogin />} />
+            <Route
+              path="/sol/dashboard"
+              element={
+                <SolGuard>
+                  <SolLayout title="SOL Dashboard" subtitle="State-level partner & operator approvals">
+                    <SolDashboard />
+                  </SolLayout>
+                </SolGuard>
+              }
+            />
+            <Route
+              path="/sol/approvals"
+              element={
+                <SolGuard>
+                  <SolLayout title="State Approvals" subtitle="Approve Kirana stores, Restaurants, and Operators in your state">
+                    <SolApprovals />
+                  </SolLayout>
+                </SolGuard>
               }
             />
             
