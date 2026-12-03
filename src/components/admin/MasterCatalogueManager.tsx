@@ -72,6 +72,8 @@ const MasterCatalogueManager: React.FC<MasterCatalogueManagerProps> = ({ adminId
   const prodFileInputRef = useRef<HTMLInputElement>(null);
 
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [deletingCategoryId, setDeletingCategoryId] = useState<string | null>(null);
+  const [deletingProductId, setDeletingProductId] = useState<string | null>(null);
 
   useEffect(() => {
     loadCategories();
@@ -229,16 +231,28 @@ const MasterCatalogueManager: React.FC<MasterCatalogueManagerProps> = ({ adminId
   };
 
   const handleDeleteCategory = async (catId: string, catName: string) => {
-    if (!window.confirm(`Are you sure you want to delete the category "${catName}" from the catalogue?`)) {
+    if (
+      !window.confirm(
+        `Delete category "${catName}" from the Master Catalogue?\n\nThis only removes it from the Master Catalogue; existing Kirana branch inventories will not be affected.`
+      )
+    ) {
       return;
     }
 
+    setDeletingCategoryId(catId);
     try {
       await masterCatalogueService.deleteAdminCustomCategory(adminId, catId);
       setCategories(prev => prev.filter(c => c._id !== catId));
-      showNotification(`Category "${catName}" removed from catalogue.`);
+      if (selectedCategory?._id === catId) {
+        setSelectedCategory(null);
+        setProducts([]);
+        setCurrentView('categories');
+      }
+      showNotification(`Category "${catName}" removed from Master Catalogue.`);
     } catch (err: any) {
       showNotification(err.message || 'Failed to delete category', 'error');
+    } finally {
+      setDeletingCategoryId(null);
     }
   };
 
@@ -294,16 +308,23 @@ const MasterCatalogueManager: React.FC<MasterCatalogueManagerProps> = ({ adminId
   };
 
   const handleDeleteProduct = async (productId: string, productName: string) => {
-    if (!window.confirm(`Are you sure you want to remove "${productName}" from the catalogue?`)) {
+    if (
+      !window.confirm(
+        `Remove "${productName}" from the Master Catalogue?\n\nThis only removes it from the Master Catalogue; existing Kirana branch products will not be affected.`
+      )
+    ) {
       return;
     }
 
+    setDeletingProductId(productId);
     try {
       await masterCatalogueService.deleteAdminCustomProduct(adminId, productId);
       setProducts(prev => prev.filter(p => p._id !== productId));
-      showNotification(`Product "${productName}" removed.`);
+      showNotification(`Product "${productName}" removed from Master Catalogue.`);
     } catch (err: any) {
       showNotification(err.message || 'Failed to delete product', 'error');
+    } finally {
+      setDeletingProductId(null);
     }
   };
 
@@ -522,19 +543,22 @@ const MasterCatalogueManager: React.FC<MasterCatalogueManagerProps> = ({ adminId
                         Explore Products →
                       </span>
 
-                      {cat.isCustom && (
-                        <button
-                          type="button"
-                          onClick={e => {
-                            e.stopPropagation();
-                            handleDeleteCategory(cat._id, cat.name);
-                          }}
-                          className="p-1 hover:text-red-600 rounded hover:bg-red-50 transition-colors cursor-pointer"
-                          title="Delete Custom Category"
-                        >
+                      <button
+                        type="button"
+                        disabled={deletingCategoryId === cat._id}
+                        onClick={e => {
+                          e.stopPropagation();
+                          handleDeleteCategory(cat._id, cat.name);
+                        }}
+                        className="p-1.5 text-gray-400 hover:text-red-600 rounded-md hover:bg-red-50 disabled:opacity-50 transition-colors cursor-pointer"
+                        title="Delete Category from Master Catalogue"
+                      >
+                        {deletingCategoryId === cat._id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-red-600" />
+                        ) : (
                           <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
+                        )}
+                      </button>
                     </div>
                   </div>
                 ))}
@@ -590,7 +614,20 @@ const MasterCatalogueManager: React.FC<MasterCatalogueManagerProps> = ({ adminId
                 </div>
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  disabled={deletingCategoryId === selectedCategory._id}
+                  onClick={() => handleDeleteCategory(selectedCategory._id, selectedCategory.name)}
+                  className="inline-flex items-center gap-2 px-3.5 py-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-lg font-medium text-sm transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  {deletingCategoryId === selectedCategory._id ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Trash2 className="w-4 h-4" />
+                  )}
+                  Delete Category
+                </button>
                 <button
                   onClick={() => setIsCreateProdModalOpen(true)}
                   className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium text-sm shadow-sm transition-colors cursor-pointer"
@@ -712,16 +749,19 @@ const MasterCatalogueManager: React.FC<MasterCatalogueManagerProps> = ({ adminId
                         </span>
                       </div>
 
-                      {prod.isCustom && (
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteProduct(prod._id, prod.name)}
-                          className="p-1 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors cursor-pointer"
-                          title="Delete Custom Product"
-                        >
+                      <button
+                        type="button"
+                        disabled={deletingProductId === prod._id}
+                        onClick={() => handleDeleteProduct(prod._id, prod.name)}
+                        className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-md disabled:opacity-50 transition-colors cursor-pointer"
+                        title="Delete Product from Master Catalogue"
+                      >
+                        {deletingProductId === prod._id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-red-600" />
+                        ) : (
                           <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
+                        )}
+                      </button>
                     </div>
                   </div>
                 ))}

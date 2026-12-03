@@ -136,13 +136,19 @@ export const masterCatalogueService = {
   },
 
   /**
-   * Delete a category from the master catalogue on the server database
+   * Delete a category ONLY from the master catalogue (server DefaultCategory + local cache).
+   * Does NOT affect already-imported branch categories/products.
    */
   async deleteAdminCustomCategory(adminId: string, categoryId: string): Promise<void> {
-    try {
-      await inventoryService.deleteDefaultCategory(categoryId);
-    } catch (err: any) {
-      console.warn('Server delete error (might be already deleted or local):', err?.message);
+    if (!categoryId.startsWith('custom_cat_')) {
+      try {
+        await inventoryService.deleteDefaultCategory(categoryId);
+      } catch (err: any) {
+        const msg = String(err?.message || '');
+        if (!msg.toLowerCase().includes('not found')) {
+          throw err;
+        }
+      }
     }
 
     const existingCats = this.getAdminCustomCategories(adminId);
@@ -211,13 +217,19 @@ export const masterCatalogueService = {
   },
 
   /**
-   * Delete a product from the master catalogue on the server database
+   * Delete a product ONLY from the master catalogue (server DefaultProduct + local cache).
+   * Does NOT affect already-imported branch products.
    */
   async deleteAdminCustomProduct(adminId: string, productId: string): Promise<void> {
-    try {
-      await inventoryService.deleteDefaultProduct(productId);
-    } catch (err: any) {
-      console.warn('Server delete error (might be already deleted or local):', err?.message);
+    if (!productId.startsWith('custom_prod_')) {
+      try {
+        await inventoryService.deleteDefaultProduct(productId);
+      } catch (err: any) {
+        const msg = String(err?.message || '');
+        if (!msg.toLowerCase().includes('not found')) {
+          throw err;
+        }
+      }
     }
 
     const existingProds = this.getAdminCustomProducts(adminId);
@@ -270,6 +282,9 @@ export const masterCatalogueService = {
   ): Promise<MasterProduct[]> {
     let result: MasterProduct[] = [];
 
+    const localCustomProds = this.getAdminCustomProducts(adminId);
+    const customLocalProdIds = new Set(localCustomProds.map(p => p._id));
+
     // Always attempt fetching from the server if categoryId is a valid server ID
     if (!categoryId.startsWith('custom_cat_')) {
       try {
@@ -285,7 +300,7 @@ export const masterCatalogueService = {
           categoryName: p.defaultCategory?.name,
           isPacket: Boolean(p.isPacket),
           description: p.description || '',
-          isCustom: false,
+          isCustom: customLocalProdIds.has(p._id),
           adminId,
           isActive: p.isActive,
         }));
@@ -295,7 +310,7 @@ export const masterCatalogueService = {
     }
 
     // Also include any locally-staged custom products for this category
-    const customProducts = this.getAdminCustomProducts(adminId).filter(
+    const customProducts = localCustomProds.filter(
       p => p.categoryId === categoryId && !result.some(r => r._id === p._id || r.name.toLowerCase() === p.name.toLowerCase())
     );
 
