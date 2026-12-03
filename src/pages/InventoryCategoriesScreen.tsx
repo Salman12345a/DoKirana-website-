@@ -1,13 +1,13 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { inventoryService, Category } from '../services/inventoryService';
-import { Trash2, PlusCircle } from 'lucide-react';
+import { Trash2, PlusCircle, Sparkles } from 'lucide-react';
 import ImportCategoryModal from '../components/ImportCategoryModal';
 
 const InventoryCategoriesScreen = () => {
   const { branchId } = useParams<{ branchId: string }>();
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<'default' | 'custom'>('default');
+  const [activeTab, setActiveTab] = useState<'all' | 'default' | 'custom'>('all');
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -111,7 +111,12 @@ const InventoryCategoriesScreen = () => {
   };
 
   const renderContent = () => {
-    const categoriesToDisplay = activeTab === 'default' ? defaultCategories : customCategories;
+    const categoriesToDisplay =
+      activeTab === 'all'
+        ? categories
+        : activeTab === 'default'
+        ? defaultCategories
+        : customCategories;
 
     if (isLoading) {
       return <p className="text-center mt-8">Loading categories...</p>;
@@ -123,57 +128,106 @@ const InventoryCategoriesScreen = () => {
 
     return (
       <div className="mt-6">
-        <div className="flex justify-end mb-4">
-          {activeTab === 'custom' && (
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <p className="text-xs text-gray-500">
+            Showing <span className="font-bold text-gray-800">{categoriesToDisplay.length}</span> categories
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
             <button 
-              onClick={() => setIsCreateModalOpen(true)} 
-              className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-dokirana-primary hover:bg-dokirana-primary-dark focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-dokirana-primary"
+              onClick={() => navigate(`/admin/manage-branch/${branchId}/catalogue-import`)} 
+              className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-xs text-white bg-emerald-600 hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-500 cursor-pointer"
             >
-              <PlusCircle className="-ml-1 mr-2 h-5 w-5" />
-              Create Custom Category
+              <Sparkles className="-ml-1 mr-2 h-4 w-4" />
+              Master Catalogue Importer (Kirana)
             </button>
-          )}
-          {activeTab === 'default' && (
             <button 
               onClick={() => setIsImportModalOpen(true)} 
-              className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-dokirana-primary hover:bg-dokirana-primary-dark focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-dokirana-primary"
+              className="inline-flex items-center px-3 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-dokirana-primary cursor-pointer"
             >
-              <PlusCircle className="-ml-1 mr-2 h-5 w-5" />
-              Import Default Categories
+              <PlusCircle className="-ml-1 mr-1.5 h-4 w-4" />
+              Import Categories Only
             </button>
-          )}
+            <button 
+              onClick={() => setIsCreateModalOpen(true)} 
+              className="inline-flex items-center px-3.5 py-2 border border-transparent text-sm font-medium rounded-md shadow-xs text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 cursor-pointer"
+            >
+              <PlusCircle className="-ml-1 mr-1.5 h-4 w-4" />
+              Create Custom
+            </button>
+          </div>
         </div>
 
         {categoriesToDisplay.length === 0 ? (
-          <div className="p-6 text-center text-gray-500">
-            {activeTab === 'default' ? 'No default categories found.' : 'No custom categories created yet.'}
+          <div className="p-8 text-center bg-white rounded-xl border border-gray-200 text-gray-500">
+            <p className="font-semibold text-gray-700 mb-1">
+              {activeTab === 'all'
+                ? 'No categories found for this branch.'
+                : activeTab === 'default'
+                ? 'No catalogue categories imported yet.'
+                : 'No custom categories created yet.'}
+            </p>
+            <p className="text-xs text-gray-400">
+              Use "Master Catalogue Importer" to import categories and products from your admin master catalogue.
+            </p>
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
             {categoriesToDisplay.map(category => (
               <div 
                 key={category._id} 
-                className="relative bg-white rounded-lg shadow-md overflow-hidden group"
+                className="relative bg-white rounded-lg shadow-md overflow-hidden group hover:shadow-lg transition-all"
               >
-                <div className="cursor-pointer" onClick={() => navigate(`/admin/manage-branch/${branchId}/inventory/${category._id}`, { state: { isCustomCategory: !category.createdFromTemplate, defaultCategoryId: category.defaultCategoryId } })}>
-                  <img src={category.imageUrl} alt={category.name} className="w-full h-32 object-cover" />
+                <div
+                  className="cursor-pointer"
+                  onClick={() =>
+                    navigate(`/admin/manage-branch/${branchId}/inventory/${category._id}`, {
+                      state: {
+                        isCustomCategory: !category.createdFromTemplate,
+                        defaultCategoryId: category.defaultCategoryId,
+                      },
+                    })
+                  }
+                >
+                  <div className="relative">
+                    <img
+                      src={category.imageUrl}
+                      alt={category.name}
+                      className="w-full h-32 object-cover"
+                      onError={e => {
+                        (e.currentTarget as HTMLImageElement).src =
+                          'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&q=80&w=400';
+                      }}
+                    />
+                    <span
+                      className={`absolute top-2 left-2 text-[10px] font-bold uppercase px-2 py-0.5 rounded shadow-xs ${
+                        category.createdFromTemplate
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-purple-600 text-white'
+                      }`}
+                    >
+                      {category.createdFromTemplate ? 'Catalogue' : 'Custom'}
+                    </span>
+                  </div>
                   <div className="p-3">
-                    <h3 className="font-semibold text-center truncate">{category.name}</h3>
+                    <h3 className="font-semibold text-center truncate text-sm text-gray-900">
+                      {category.name}
+                    </h3>
                   </div>
                 </div>
                 <button
-                  onClick={(e) => {
+                  onClick={e => {
                     e.stopPropagation();
-                    if (activeTab === 'default') {
+                    if (category.createdFromTemplate) {
                       handleRemoveCategory(category._id);
                     } else {
                       handleDeleteCustomCategory(category._id);
                     }
                   }}
-                  className="absolute top-2 right-2 p-1.5 bg-red-600 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-300 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500"
-                  aria-label={activeTab === 'default' ? 'Remove category' : 'Delete custom category'}
+                  className="absolute top-2 right-2 p-1.5 bg-red-600 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-200 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 shadow-md cursor-pointer"
+                  aria-label="Remove category"
+                  title="Remove category"
                 >
-                  <Trash2 size={16} />
+                  <Trash2 size={14} />
                 </button>
               </div>
             ))}
@@ -251,18 +305,24 @@ const InventoryCategoriesScreen = () => {
 
             <div className="mt-8">
                 <div className="border-b border-gray-200">
-                    <nav className="-mb-px flex space-x-8" aria-label="Tabs">
+                    <nav className="-mb-px flex space-x-6 sm:space-x-8" aria-label="Tabs">
+                        <button
+                            onClick={() => setActiveTab('all')}
+                            className={`${activeTab === 'all' ? 'border-indigo-500 text-indigo-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'} whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition-colors`}
+                        >
+                            All Categories ({categories.length})
+                        </button>
                         <button
                             onClick={() => setActiveTab('default')}
-                            className={`${activeTab === 'default' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'} whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm`}
+                            className={`${activeTab === 'default' ? 'border-indigo-500 text-indigo-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'} whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition-colors`}
                         >
-                            Default Categories
+                            Catalogue / Imported ({defaultCategories.length})
                         </button>
                         <button
                             onClick={() => setActiveTab('custom')}
-                            className={`${activeTab === 'custom' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'} whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm`}
+                            className={`${activeTab === 'custom' ? 'border-indigo-500 text-indigo-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'} whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition-colors`}
                         >
-                            Custom Categories
+                            Branch Custom ({customCategories.length})
                         </button>
                     </nav>
                 </div>

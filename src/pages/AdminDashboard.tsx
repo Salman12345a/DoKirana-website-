@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Edit, Trash2, ExternalLink, UtensilsCrossed, Store } from 'lucide-react';
+import { Edit, Trash2, ExternalLink, UtensilsCrossed, Store, Layers, Sparkles } from 'lucide-react';
 import affiliateService, { AffiliateProduct } from '../services/affiliateService';
 import restaurantMenuService from '../services/restaurantMenuService';
 import EditAffiliateProductModal from '../components/EditAffiliateProductModal';
 import ConfirmDialog from '../components/ConfirmDialog';
+import MasterCatalogueManager from '../components/admin/MasterCatalogueManager';
 import config from '../config/config';
 import { fetchDeliveredOrders, fetchActiveCustomers, fetchActiveBranches } from '../services/statsService';
 
@@ -28,7 +29,7 @@ const AdminDashboard = () => {
   const [adminData, setAdminData] = useState<AdminData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
-  const [currentView, setCurrentView] = useState<'dashboard' | 'affiliatesDashboard' | 'inactiveAffiliateProducts'>('dashboard');
+  const [currentView, setCurrentView] = useState<'dashboard' | 'masterCatalogue' | 'affiliatesDashboard' | 'inactiveAffiliateProducts'>('dashboard');
 
   // Branch verification states
   const [branchId, setBranchId] = useState('');
@@ -458,6 +459,27 @@ const AdminDashboard = () => {
               )}
             </div>
           </div>
+
+          <div className="bg-white rounded-lg shadow-md p-6 border-t-4 border-emerald-500 flex flex-col justify-between">
+            <div>
+              <div className="flex items-center gap-2 mb-3">
+                <span className="p-1.5 bg-emerald-100 text-emerald-600 rounded-lg">
+                  <Layers className="w-4 h-4" />
+                </span>
+                <h3 className="text-lg font-semibold text-gray-900">Kirana Master Catalogue</h3>
+              </div>
+              <p className="text-xs text-gray-500 mb-4">
+                Curate categories & master product collections dedicated to your admin account for 1-click Kirana store onboarding.
+              </p>
+            </div>
+            <button
+              onClick={() => setCurrentView('masterCatalogue')}
+              className="w-full flex items-center justify-center gap-2 py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-500 transition-colors cursor-pointer"
+            >
+              <Sparkles className="w-4 h-4" />
+              Manage Master Catalogue
+            </button>
+          </div>
         </div>
       </>
     );
@@ -466,11 +488,49 @@ const AdminDashboard = () => {
   return (
     <div className="min-h-screen bg-gray-100">
       <header className="bg-dokirana-primary text-white py-4 px-6 shadow-md">
-        <div className="container-custom flex justify-between items-center">
-          <h1 className="text-2xl font-bold">Admin Dashboard</h1>
+        <div className="container-custom flex flex-col sm:flex-row justify-between items-center gap-4">
+          <div className="flex flex-col sm:flex-row items-center gap-6">
+            <h1 className="text-2xl font-bold">Admin Dashboard</h1>
+            <nav className="flex items-center gap-2">
+              <button
+                onClick={() => setCurrentView('dashboard')}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                  currentView === 'dashboard'
+                    ? 'bg-white text-dokirana-primary shadow-xs'
+                    : 'text-white/80 hover:text-white hover:bg-white/10'
+                }`}
+              >
+                Dashboard
+              </button>
+              <button
+                onClick={() => setCurrentView('masterCatalogue')}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                  currentView === 'masterCatalogue'
+                    ? 'bg-white text-emerald-700 shadow-xs'
+                    : 'text-white/80 hover:text-white hover:bg-white/10'
+                }`}
+              >
+                <Layers className="w-3.5 h-3.5" />
+                Master Catalogue
+              </button>
+              <button
+                onClick={() => {
+                  fetchAffiliateProducts();
+                  setCurrentView('affiliatesDashboard');
+                }}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                  currentView === 'affiliatesDashboard' || currentView === 'inactiveAffiliateProducts'
+                    ? 'bg-white text-dokirana-primary shadow-xs'
+                    : 'text-white/80 hover:text-white hover:bg-white/10'
+                }`}
+              >
+                Affiliates
+              </button>
+            </nav>
+          </div>
           <button
             onClick={handleLogout}
-            className="bg-white text-dokirana-primary px-4 py-2 rounded-md hover:bg-gray-100 transition-colors"
+            className="bg-white text-dokirana-primary px-4 py-2 rounded-md hover:bg-gray-100 transition-colors text-sm font-semibold cursor-pointer"
           >
             Logout
           </button>
@@ -479,6 +539,9 @@ const AdminDashboard = () => {
       
       <main className="container-custom py-8">
         {currentView === 'dashboard' && renderDashboardView()}
+        {currentView === 'masterCatalogue' && adminData && (
+          <MasterCatalogueManager adminId={adminData._id} adminName={adminData.name} />
+        )}
         {currentView === 'affiliatesDashboard' && renderAffiliatesDashboardView()}
         {currentView === 'inactiveAffiliateProducts' && renderInactiveAffiliateProductsView()}
       </main>

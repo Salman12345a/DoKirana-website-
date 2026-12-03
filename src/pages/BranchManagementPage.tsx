@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { CheckCircle, XCircle, ArrowLeft } from 'lucide-react';
+import { CheckCircle, XCircle, ArrowLeft, Sparkles } from 'lucide-react';
 import config from '../config/config';
 
 // Define the structure of the branch data
@@ -139,7 +139,14 @@ const BranchManagementPage = () => {
               <h2 className="text-xl font-semibold mb-3">Branch Actions</h2>
               <div className="flex flex-col space-y-3">
                 <button
-                  onClick={() => navigate(`/admin/manage-branch/${branch._id}/inventory`)}
+                  onClick={() => navigate(`/admin/manage-branch/${branch._id}/catalogue-import`, { state: { branch } })}
+                  className="w-full flex items-center justify-center gap-2 bg-emerald-600 text-white py-2.5 px-4 rounded-md font-semibold hover:bg-emerald-700 transition-colors shadow-xs"
+                >
+                  <Sparkles className="h-4 w-4" />
+                  Import from Master Catalogue
+                </button>
+                <button
+                  onClick={() => navigate(`/admin/manage-branch/${branch._id}/inventory`, { state: { branch } })}
                   className="w-full bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 transition-colors"
                 >
                   Inventory Management

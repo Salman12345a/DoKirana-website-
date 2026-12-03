@@ -13,6 +13,7 @@ export interface DefaultProduct {
   name: string;
   imageUrl: string;
   suggestedPrice: number;
+  quantity?: string;
   unit: string;
   defaultCategory: {
     _id: string;
@@ -374,6 +375,87 @@ const importDefaultProducts = async (branchId: string, categoryId: string, produ
   return response.json();
 };
 
+const createDefaultCategory = async (categoryData: { name: string; description?: string; imageUrl: string }): Promise<DefaultCategory> => {
+  const adminToken = localStorage.getItem(config.auth.tokenStorageKey);
+  const response = await fetch(`${config.api.baseUrl}/api/admin/default-categories`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(adminToken ? { 'Authorization': `Bearer ${adminToken}` } : {}),
+    },
+    body: JSON.stringify(categoryData),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.message || errorData.error || 'Failed to create default category on server');
+  }
+
+  return response.json();
+};
+
+const deleteDefaultCategory = async (categoryId: string): Promise<any> => {
+  const adminToken = localStorage.getItem(config.auth.tokenStorageKey);
+  const response = await fetch(`${config.api.baseUrl}/api/admin/default-categories/${categoryId}`, {
+    method: 'DELETE',
+    headers: {
+      ...(adminToken ? { 'Authorization': `Bearer ${adminToken}` } : {}),
+    },
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.message || errorData.error || 'Failed to delete default category on server');
+  }
+
+  return response.json();
+};
+
+const createDefaultProduct = async (productData: {
+  name: string;
+  description?: string;
+  suggestedPrice: number;
+  quantity?: string;
+  unit: string;
+  defaultCategory: string;
+  isPacket?: boolean;
+  imageUrl: string;
+}): Promise<DefaultProduct> => {
+  const adminToken = localStorage.getItem(config.auth.tokenStorageKey);
+  const response = await fetch(`${config.api.baseUrl}/api/admin/default-products`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(adminToken ? { 'Authorization': `Bearer ${adminToken}` } : {}),
+    },
+    body: JSON.stringify(productData),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.message || errorData.error || 'Failed to create default product on server');
+  }
+
+  return response.json();
+};
+
+const deleteDefaultProduct = async (productId: string): Promise<any> => {
+  const adminToken = localStorage.getItem(config.auth.tokenStorageKey);
+  const response = await fetch(`${config.api.baseUrl}/api/admin/default-products/${productId}`, {
+    method: 'DELETE',
+    headers: {
+      ...(adminToken ? { 'Authorization': `Bearer ${adminToken}` } : {}),
+    },
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.message || errorData.error || 'Failed to delete default product on server');
+  }
+
+  return response.json();
+};
+
 export const inventoryService = {
   getBranchCategories,
   getProductsForCategory,
@@ -385,8 +467,12 @@ export const inventoryService = {
   removeImportedProduct,
   deleteCustomProduct,
   getAllDefaultCategories,
+  createDefaultCategory,
+  deleteDefaultCategory,
   importDefaultCategories,
   getDefaultProductsForCategory,
+  createDefaultProduct,
+  deleteDefaultProduct,
   importDefaultProducts,
 };
 

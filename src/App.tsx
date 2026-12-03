@@ -19,6 +19,7 @@ import AdminDashboard from "./pages/AdminDashboard";
 import BranchManagementPage from "./pages/BranchManagementPage";
 import InventoryCategoriesScreen from "./pages/InventoryCategoriesScreen";
 import ProductsScreen from "./pages/ProductsScreen";
+import KiranaCatalogueImportScreen from "./pages/KiranaCatalogueImportScreen";
 import CreateAffiliateProduct from "./pages/CreateAffiliateProduct";
 import RestaurantManagementPage from "./pages/RestaurantManagementPage";
 import RestaurantProductsScreen from "./pages/RestaurantProductsScreen";
@@ -97,6 +98,7 @@ const App = () => (
             <Route path="/admin/login" element={<AdminLogin />} />
             <Route path="/admin/dashboard" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
             <Route path="/admin/manage-branch" element={<AdminRoute><BranchManagementPage /></AdminRoute>} />
+            <Route path="/admin/manage-branch/:branchId/catalogue-import" element={<AdminRoute><KiranaCatalogueImportScreen /></AdminRoute>} />
             <Route path="/admin/manage-branch/:branchId/inventory" element={<AdminRoute><InventoryCategoriesScreen /></AdminRoute>} />
             <Route path="/admin/manage-branch/:branchId/inventory/:categoryId" element={<AdminRoute><ProductsScreen /></AdminRoute>} />
             <Route path="/admin/manage-restaurant" element={<AdminRoute><RestaurantManagementPage /></AdminRoute>} />
