@@ -16,6 +16,7 @@ import {
   Loader2,
   CheckCircle2,
   AlertCircle,
+  Megaphone,
 } from "lucide-react";
 import {
   getStoredOperatorData,
@@ -30,6 +31,7 @@ const navItems = [
   { to: "/operator/partners",  icon: Users,           label: "My Partners" },
   { to: "/operator/dispatch",  icon: Truck,           label: "Live Dispatch" },
   { to: "/operator/riders",    icon: Bike,            label: "Riders" },
+  { to: "/operator/affiliates", icon: Megaphone,      label: "Local Affiliates" },
   { to: "/operator/earnings",  icon: TrendingUp,      label: "Earnings" },
   { to: "/operator/profile",   icon: User,            label: "Profile" },
 ];

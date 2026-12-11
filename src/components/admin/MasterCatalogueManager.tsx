@@ -16,7 +16,8 @@ import {
   UploadCloud,
   Image,
   X,
-  Loader2
+  Loader2,
+  Pencil
 } from 'lucide-react';
 import masterCatalogueService, {
   MasterCategory,
@@ -47,6 +48,7 @@ const MasterCatalogueManager: React.FC<MasterCatalogueManagerProps> = ({ adminId
 
   // Category Modal state
   const [isCreateCatModalOpen, setIsCreateCatModalOpen] = useState(false);
+  const [editingCategory, setEditingCategory] = useState<MasterCategory | null>(null);
   const [newCatName, setNewCatName] = useState('');
   const [newCatDescription, setNewCatDescription] = useState('');
   const [newCatImageUrl, setNewCatImageUrl] = useState('');
@@ -58,6 +60,7 @@ const MasterCatalogueManager: React.FC<MasterCatalogueManagerProps> = ({ adminId
 
   // Product Modal state
   const [isCreateProdModalOpen, setIsCreateProdModalOpen] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<MasterProduct | null>(null);
   const [newProdName, setNewProdName] = useState('');
   const [newProdDescription, setNewProdDescription] = useState('');
   const [newProdPrice, setNewProdPrice] = useState<number>(0);
@@ -160,12 +163,18 @@ const MasterCatalogueManager: React.FC<MasterCatalogueManagerProps> = ({ adminId
   const handleCatFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
+      if (catImagePreview?.startsWith('blob:')) {
+        URL.revokeObjectURL(catImagePreview);
+      }
       setCatImageFile(file);
       setCatImagePreview(URL.createObjectURL(file));
     }
   };
 
   const removeCatImage = () => {
+    if (catImagePreview?.startsWith('blob:')) {
+      URL.revokeObjectURL(catImagePreview);
+    }
     setCatImageFile(null);
     setCatImagePreview(null);
     if (catFileInputRef.current) {
@@ -173,16 +182,53 @@ const MasterCatalogueManager: React.FC<MasterCatalogueManagerProps> = ({ adminId
     }
   };
 
+  const openCreateCatModal = () => {
+    removeCatImage();
+    setEditingCategory(null);
+    setNewCatName('');
+    setNewCatDescription('');
+    setNewCatImageUrl('');
+    setCatUseUrlMode(false);
+    setIsCreateCatModalOpen(true);
+  };
+
+  const openEditCatModal = (category: MasterCategory) => {
+    removeCatImage();
+    setEditingCategory(category);
+    setNewCatName(category.name);
+    setNewCatDescription(category.description || '');
+    setNewCatImageUrl(category.imageUrl || '');
+    setCatImagePreview(category.imageUrl || null);
+    setCatUseUrlMode(false);
+    setIsCreateCatModalOpen(true);
+  };
+
+  const closeCatModal = () => {
+    setIsCreateCatModalOpen(false);
+    setEditingCategory(null);
+    setNewCatName('');
+    setNewCatDescription('');
+    setNewCatImageUrl('');
+    setCatUseUrlMode(false);
+    removeCatImage();
+  };
+
   // ── Product Image Selection Handlers ──
   const handleProdFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
+      if (prodImagePreview?.startsWith('blob:')) {
+        URL.revokeObjectURL(prodImagePreview);
+      }
       setProdImageFile(file);
       setProdImagePreview(URL.createObjectURL(file));
     }
   };
 
   const removeProdImage = () => {
+    if (prodImagePreview?.startsWith('blob:')) {
+      URL.revokeObjectURL(prodImagePreview);
+    }
     setProdImageFile(null);
     setProdImagePreview(null);
     if (prodFileInputRef.current) {
@@ -190,8 +236,51 @@ const MasterCatalogueManager: React.FC<MasterCatalogueManagerProps> = ({ adminId
     }
   };
 
-  // ── Category Create Submit ──
-  const handleCreateCategory = async (e: React.FormEvent) => {
+  const openCreateProdModal = () => {
+    removeProdImage();
+    setEditingProduct(null);
+    setNewProdName('');
+    setNewProdDescription('');
+    setNewProdPrice(0);
+    setNewProdQuantity('1');
+    setNewProdUnit('kg');
+    setNewProdImageUrl('');
+    setNewProdIsPacket(false);
+    setProdUseUrlMode(false);
+    setIsCreateProdModalOpen(true);
+  };
+
+  const openEditProdModal = (product: MasterProduct) => {
+    removeProdImage();
+    setEditingProduct(product);
+    setNewProdName(product.name);
+    setNewProdDescription(product.description || '');
+    setNewProdPrice(product.suggestedPrice ?? 0);
+    setNewProdQuantity(product.quantity || '1');
+    setNewProdUnit(product.unit || 'kg');
+    setNewProdImageUrl(product.imageUrl || '');
+    setNewProdIsPacket(Boolean(product.isPacket));
+    setProdImagePreview(product.imageUrl || null);
+    setProdUseUrlMode(false);
+    setIsCreateProdModalOpen(true);
+  };
+
+  const closeProdModal = () => {
+    setIsCreateProdModalOpen(false);
+    setEditingProduct(null);
+    setNewProdName('');
+    setNewProdDescription('');
+    setNewProdPrice(0);
+    setNewProdQuantity('1');
+    setNewProdUnit('kg');
+    setNewProdImageUrl('');
+    setNewProdIsPacket(false);
+    setProdUseUrlMode(false);
+    removeProdImage();
+  };
+
+  // ── Category Create / Update Submit ──
+  const handleSaveCategory = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newCatName.trim()) {
       showNotification('Category name is required', 'error');
@@ -202,29 +291,59 @@ const MasterCatalogueManager: React.FC<MasterCatalogueManagerProps> = ({ adminId
     try {
       let finalImageUrl = newCatImageUrl.trim();
 
-      if (catImageFile) {
-        finalImageUrl = await uploadImageFile(catImageFile);
+      if (editingCategory) {
+        if (catUseUrlMode) {
+          if (!finalImageUrl) {
+            showNotification('Please enter a valid category image URL or switch to file upload', 'error');
+            return;
+          }
+        } else if (catImageFile) {
+          finalImageUrl = await uploadImageFile(catImageFile);
+        } else if (catImagePreview) {
+          finalImageUrl = editingCategory.imageUrl;
+        } else {
+          showNotification('Please upload a new category photo, restore the current photo, or paste an image URL', 'error');
+          return;
+        }
+
+        const updated = await masterCatalogueService.updateAdminCustomCategory(
+          adminId,
+          editingCategory._id,
+          {
+            name: newCatName.trim(),
+            description: newCatDescription.trim(),
+            imageUrl: finalImageUrl,
+            isCustom: editingCategory.isCustom,
+          }
+        );
+
+        setCategories(prev => prev.map(c => (c._id === updated._id ? updated : c)));
+        if (selectedCategory?._id === updated._id) {
+          setSelectedCategory(updated);
+        }
+        closeCatModal();
+        showNotification(`Category "${updated.name}" updated!`);
+      } else {
+        if (catImageFile) {
+          finalImageUrl = await uploadImageFile(catImageFile);
+        }
+
+        if (!finalImageUrl) {
+          finalImageUrl = 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&q=80&w=400';
+        }
+
+        const created = await masterCatalogueService.createAdminCustomCategory(adminId, {
+          name: newCatName.trim(),
+          description: newCatDescription.trim(),
+          imageUrl: finalImageUrl,
+        });
+
+        setCategories(prev => [created, ...prev.filter(c => c._id !== created._id)]);
+        closeCatModal();
+        showNotification(`Category "${created.name}" saved to server catalogue!`);
       }
-
-      if (!finalImageUrl) {
-        finalImageUrl = 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&q=80&w=400';
-      }
-
-      const created = await masterCatalogueService.createAdminCustomCategory(adminId, {
-        name: newCatName.trim(),
-        description: newCatDescription.trim(),
-        imageUrl: finalImageUrl,
-      });
-
-      setCategories(prev => [created, ...prev.filter(c => c._id !== created._id)]);
-      setIsCreateCatModalOpen(false);
-      setNewCatName('');
-      setNewCatDescription('');
-      setNewCatImageUrl('');
-      removeCatImage();
-      showNotification(`Category "${created.name}" saved to server catalogue!`);
     } catch (err: any) {
-      showNotification(err.message || 'Failed to create category', 'error');
+      showNotification(err.message || (editingCategory ? 'Failed to update category' : 'Failed to create category'), 'error');
     } finally {
       setIsUploadingCatImage(false);
     }
@@ -256,8 +375,8 @@ const MasterCatalogueManager: React.FC<MasterCatalogueManagerProps> = ({ adminId
     }
   };
 
-  // ── Product Create Submit ──
-  const handleCreateProduct = async (e: React.FormEvent) => {
+  // ── Product Create / Update Submit ──
+  const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedCategory) return;
     if (!newProdName.trim()) {
@@ -269,39 +388,68 @@ const MasterCatalogueManager: React.FC<MasterCatalogueManagerProps> = ({ adminId
     try {
       let finalImageUrl = newProdImageUrl.trim();
 
-      if (prodImageFile) {
-        finalImageUrl = await uploadImageFile(prodImageFile);
+      if (editingProduct) {
+        if (prodUseUrlMode) {
+          if (!finalImageUrl) {
+            showNotification('Please enter a valid product image URL or switch to file upload', 'error');
+            return;
+          }
+        } else if (prodImageFile) {
+          finalImageUrl = await uploadImageFile(prodImageFile);
+        } else if (prodImagePreview) {
+          finalImageUrl = editingProduct.imageUrl;
+        } else {
+          showNotification('Please upload a new product photo, restore the current photo, or paste an image URL', 'error');
+          return;
+        }
+
+        const updated = await masterCatalogueService.updateAdminCustomProduct(
+          adminId,
+          editingProduct._id,
+          {
+            name: newProdName.trim(),
+            description: newProdDescription.trim(),
+            suggestedPrice: Number(newProdPrice) || 0,
+            quantity: newProdQuantity.trim() || '1',
+            unit: newProdUnit.trim() || 'kg',
+            categoryId: selectedCategory._id,
+            categoryName: selectedCategory.name,
+            imageUrl: finalImageUrl,
+            isPacket: newProdIsPacket,
+            isCustom: editingProduct.isCustom,
+          }
+        );
+
+        setProducts(prev => prev.map(p => (p._id === updated._id ? updated : p)));
+        closeProdModal();
+        showNotification(`Product "${updated.name}" updated!`);
+      } else {
+        if (prodImageFile) {
+          finalImageUrl = await uploadImageFile(prodImageFile);
+        }
+
+        if (!finalImageUrl) {
+          finalImageUrl = 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&q=80&w=400';
+        }
+
+        const created = await masterCatalogueService.createAdminCustomProduct(adminId, {
+          name: newProdName.trim(),
+          description: newProdDescription.trim(),
+          suggestedPrice: Number(newProdPrice) || 0,
+          quantity: newProdQuantity.trim() || '1',
+          unit: newProdUnit.trim() || 'kg',
+          categoryId: selectedCategory._id,
+          categoryName: selectedCategory.name,
+          imageUrl: finalImageUrl,
+          isPacket: newProdIsPacket,
+        });
+
+        setProducts(prev => [created, ...prev.filter(p => p._id !== created._id)]);
+        closeProdModal();
+        showNotification(`Product "${created.name}" added to "${selectedCategory.name}" on server!`);
       }
-
-      if (!finalImageUrl) {
-        finalImageUrl = 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&q=80&w=400';
-      }
-
-      const created = await masterCatalogueService.createAdminCustomProduct(adminId, {
-        name: newProdName.trim(),
-        description: newProdDescription.trim(),
-        suggestedPrice: Number(newProdPrice) || 0,
-        quantity: newProdQuantity.trim() || '1',
-        unit: newProdUnit.trim() || 'kg',
-        categoryId: selectedCategory._id,
-        categoryName: selectedCategory.name,
-        imageUrl: finalImageUrl,
-        isPacket: newProdIsPacket,
-      });
-
-      setProducts(prev => [created, ...prev.filter(p => p._id !== created._id)]);
-      setIsCreateProdModalOpen(false);
-      setNewProdName('');
-      setNewProdDescription('');
-      setNewProdPrice(0);
-      setNewProdQuantity('1');
-      setNewProdUnit('kg');
-      setNewProdImageUrl('');
-      setNewProdIsPacket(false);
-      removeProdImage();
-      showNotification(`Product "${created.name}" added to "${selectedCategory.name}" on server!`);
     } catch (err: any) {
-      showNotification(err.message || 'Failed to create product', 'error');
+      showNotification(err.message || (editingProduct ? 'Failed to update product' : 'Failed to create product'), 'error');
     } finally {
       setIsUploadingProdImage(false);
     }
@@ -394,7 +542,7 @@ const MasterCatalogueManager: React.FC<MasterCatalogueManagerProps> = ({ adminId
 
               <div className="flex items-center gap-3">
                 <button
-                  onClick={() => setIsCreateCatModalOpen(true)}
+                  onClick={openCreateCatModal}
                   className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium text-sm shadow-sm transition-colors cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
@@ -543,22 +691,35 @@ const MasterCatalogueManager: React.FC<MasterCatalogueManagerProps> = ({ adminId
                         Explore Products →
                       </span>
 
-                      <button
-                        type="button"
-                        disabled={deletingCategoryId === cat._id}
-                        onClick={e => {
-                          e.stopPropagation();
-                          handleDeleteCategory(cat._id, cat.name);
-                        }}
-                        className="p-1.5 text-gray-400 hover:text-red-600 rounded-md hover:bg-red-50 disabled:opacity-50 transition-colors cursor-pointer"
-                        title="Delete Category from Master Catalogue"
-                      >
-                        {deletingCategoryId === cat._id ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin text-red-600" />
-                        ) : (
-                          <Trash2 className="w-3.5 h-3.5" />
-                        )}
-                      </button>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={e => {
+                            e.stopPropagation();
+                            openEditCatModal(cat);
+                          }}
+                          className="p-1.5 text-gray-400 hover:text-emerald-600 rounded-md hover:bg-emerald-50 transition-colors cursor-pointer"
+                          title="Edit Category & Photo"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={deletingCategoryId === cat._id}
+                          onClick={e => {
+                            e.stopPropagation();
+                            handleDeleteCategory(cat._id, cat.name);
+                          }}
+                          className="p-1.5 text-gray-400 hover:text-red-600 rounded-md hover:bg-red-50 disabled:opacity-50 transition-colors cursor-pointer"
+                          title="Delete Category from Master Catalogue"
+                        >
+                          {deletingCategoryId === cat._id ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin text-red-600" />
+                          ) : (
+                            <Trash2 className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -617,6 +778,14 @@ const MasterCatalogueManager: React.FC<MasterCatalogueManagerProps> = ({ adminId
               <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
+                  onClick={() => openEditCatModal(selectedCategory)}
+                  className="inline-flex items-center gap-2 px-3.5 py-2 bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg font-medium text-sm transition-colors cursor-pointer"
+                >
+                  <Pencil className="w-4 h-4" />
+                  Edit Category
+                </button>
+                <button
+                  type="button"
                   disabled={deletingCategoryId === selectedCategory._id}
                   onClick={() => handleDeleteCategory(selectedCategory._id, selectedCategory.name)}
                   className="inline-flex items-center gap-2 px-3.5 py-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-lg font-medium text-sm transition-colors disabled:opacity-50 cursor-pointer"
@@ -629,7 +798,7 @@ const MasterCatalogueManager: React.FC<MasterCatalogueManagerProps> = ({ adminId
                   Delete Category
                 </button>
                 <button
-                  onClick={() => setIsCreateProdModalOpen(true)}
+                  onClick={openCreateProdModal}
                   className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium text-sm shadow-sm transition-colors cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
@@ -685,7 +854,7 @@ const MasterCatalogueManager: React.FC<MasterCatalogueManagerProps> = ({ adminId
                     : 'No products are currently in this category. Click "Add Product to Collection" to add one.'}
                 </p>
                 <button
-                  onClick={() => setIsCreateProdModalOpen(true)}
+                  onClick={openCreateProdModal}
                   className="mt-4 inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 text-white rounded-lg text-xs font-semibold hover:bg-emerald-700 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
@@ -749,19 +918,29 @@ const MasterCatalogueManager: React.FC<MasterCatalogueManagerProps> = ({ adminId
                         </span>
                       </div>
 
-                      <button
-                        type="button"
-                        disabled={deletingProductId === prod._id}
-                        onClick={() => handleDeleteProduct(prod._id, prod.name)}
-                        className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-md disabled:opacity-50 transition-colors cursor-pointer"
-                        title="Delete Product from Master Catalogue"
-                      >
-                        {deletingProductId === prod._id ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin text-red-600" />
-                        ) : (
-                          <Trash2 className="w-3.5 h-3.5" />
-                        )}
-                      </button>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => openEditProdModal(prod)}
+                          className="p-1.5 text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-md transition-colors cursor-pointer"
+                          title="Edit Product & Photo"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={deletingProductId === prod._id}
+                          onClick={() => handleDeleteProduct(prod._id, prod.name)}
+                          className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-md disabled:opacity-50 transition-colors cursor-pointer"
+                          title="Delete Product from Master Catalogue"
+                        >
+                          {deletingProductId === prod._id ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin text-red-600" />
+                          ) : (
+                            <Trash2 className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -772,29 +951,30 @@ const MasterCatalogueManager: React.FC<MasterCatalogueManagerProps> = ({ adminId
       )}
 
       {/* ══════════════════════════════════════════════════════════
-          MODAL: Create Custom Category with Image Upload
+          MODAL: Create / Edit Category with Image Upload
          ══════════════════════════════════════════════════════════ */}
       {isCreateCatModalOpen && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-2">
-              <h3 className="text-xl font-bold text-gray-900">Create Custom Category</h3>
+              <h3 className="text-xl font-bold text-gray-900">
+                {editingCategory ? 'Update Category' : 'Create Custom Category'}
+              </h3>
               <button
                 type="button"
-                onClick={() => {
-                  setIsCreateCatModalOpen(false);
-                  removeCatImage();
-                }}
+                onClick={closeCatModal}
                 className="p-1 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
             <p className="text-xs text-gray-500 mb-4">
-              Add a new category dedicated to your Admin master catalogue.
+              {editingCategory
+                ? 'Update category details or replace its photo in the Master Catalogue.'
+                : 'Add a new category dedicated to your Admin master catalogue.'}
             </p>
 
-            <form onSubmit={handleCreateCategory} className="space-y-4">
+            <form onSubmit={handleSaveCategory} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
                   Category Name *
@@ -848,11 +1028,13 @@ const MasterCatalogueManager: React.FC<MasterCatalogueManagerProps> = ({ adminId
                         />
                         <div className="flex-1 min-w-0">
                           <p className="text-xs font-semibold text-gray-900 truncate">
-                            {catImageFile?.name || 'Selected Image'}
+                            {catImageFile?.name || (editingCategory ? 'Current Category Photo' : 'Selected Image')}
                           </p>
                           <p className="text-[11px] text-gray-500">
                             {catImageFile
                               ? `${(catImageFile.size / 1024).toFixed(1)} KB`
+                              : editingCategory
+                              ? 'Click X to replace photo'
                               : 'Ready for upload'}
                           </p>
                         </div>
@@ -866,24 +1048,35 @@ const MasterCatalogueManager: React.FC<MasterCatalogueManagerProps> = ({ adminId
                         </button>
                       </div>
                     ) : (
-                      <div
-                        onClick={() => catFileInputRef.current?.click()}
-                        className="border-2 border-dashed border-gray-300 hover:border-emerald-500 rounded-xl p-4 text-center cursor-pointer bg-gray-50/50 hover:bg-emerald-50/10 transition-all group"
-                      >
-                        <input
-                          ref={catFileInputRef}
-                          type="file"
-                          accept="image/*"
-                          onChange={handleCatFileChange}
-                          className="hidden"
-                        />
-                        <UploadCloud className="w-8 h-8 text-gray-400 group-hover:text-emerald-600 mx-auto mb-1 transition-colors" />
-                        <p className="text-xs font-semibold text-gray-700">
-                          Click to upload category image
-                        </p>
-                        <p className="text-[10px] text-gray-400 mt-0.5">
-                          PNG, JPG, WEBP up to 5MB
-                        </p>
+                      <div className="space-y-2">
+                        <div
+                          onClick={() => catFileInputRef.current?.click()}
+                          className="border-2 border-dashed border-gray-300 hover:border-emerald-500 rounded-xl p-4 text-center cursor-pointer bg-gray-50/50 hover:bg-emerald-50/10 transition-all group"
+                        >
+                          <input
+                            ref={catFileInputRef}
+                            type="file"
+                            accept="image/*"
+                            onChange={handleCatFileChange}
+                            className="hidden"
+                          />
+                          <UploadCloud className="w-8 h-8 text-gray-400 group-hover:text-emerald-600 mx-auto mb-1 transition-colors" />
+                          <p className="text-xs font-semibold text-gray-700">
+                            Click to upload category image
+                          </p>
+                          <p className="text-[10px] text-gray-400 mt-0.5">
+                            PNG, JPG, WEBP up to 5MB
+                          </p>
+                        </div>
+                        {editingCategory?.imageUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setCatImagePreview(editingCategory.imageUrl)}
+                            className="text-[11px] font-medium text-emerald-600 hover:underline cursor-pointer"
+                          >
+                            Restore current photo
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
@@ -918,10 +1111,7 @@ const MasterCatalogueManager: React.FC<MasterCatalogueManagerProps> = ({ adminId
                 <button
                   type="button"
                   disabled={isUploadingCatImage}
-                  onClick={() => {
-                    setIsCreateCatModalOpen(false);
-                    removeCatImage();
-                  }}
+                  onClick={closeCatModal}
                   className="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-lg cursor-pointer"
                 >
                   Cancel
@@ -934,10 +1124,10 @@ const MasterCatalogueManager: React.FC<MasterCatalogueManagerProps> = ({ adminId
                   {isUploadingCatImage ? (
                     <>
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      Uploading & Saving...
+                      {editingCategory ? 'Updating...' : 'Uploading & Saving...'}
                     </>
                   ) : (
-                    'Save Category'
+                    editingCategory ? 'Update Category' : 'Save Category'
                   )}
                 </button>
               </div>
@@ -947,30 +1137,29 @@ const MasterCatalogueManager: React.FC<MasterCatalogueManagerProps> = ({ adminId
       )}
 
       {/* ══════════════════════════════════════════════════════════
-          MODAL: Create Custom Product with Image Upload
+          MODAL: Create / Edit Product with Image Upload
          ══════════════════════════════════════════════════════════ */}
       {isCreateProdModalOpen && selectedCategory && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-100 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-2">
-              <h3 className="text-xl font-bold text-gray-900">Add Product to Collection</h3>
+              <h3 className="text-xl font-bold text-gray-900">
+                {editingProduct ? 'Update Product' : 'Add Product to Collection'}
+              </h3>
               <button
                 type="button"
-                onClick={() => {
-                  setIsCreateProdModalOpen(false);
-                  removeProdImage();
-                }}
+                onClick={closeProdModal}
                 className="p-1 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
             <p className="text-xs text-gray-500 mb-4">
-              Adding new product under category:{' '}
+              {editingProduct ? 'Updating product under category: ' : 'Adding new product under category: '}
               <strong className="text-emerald-700 capitalize">{selectedCategory.name}</strong>
             </p>
 
-            <form onSubmit={handleCreateProduct} className="space-y-4">
+            <form onSubmit={handleSaveProduct} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
                   Product Name *
@@ -1024,6 +1213,9 @@ const MasterCatalogueManager: React.FC<MasterCatalogueManagerProps> = ({ adminId
                     onChange={e => setNewProdUnit(e.target.value)}
                     className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                   >
+                    {!['kg', 'gm', 'liter', 'ml', 'pack', 'piece', 'dozen'].includes(newProdUnit) && newProdUnit && (
+                      <option value={newProdUnit}>{newProdUnit}</option>
+                    )}
                     <option value="kg">kg</option>
                     <option value="gm">gm</option>
                     <option value="liter">liter</option>
@@ -1061,11 +1253,13 @@ const MasterCatalogueManager: React.FC<MasterCatalogueManagerProps> = ({ adminId
                         />
                         <div className="flex-1 min-w-0">
                           <p className="text-xs font-semibold text-gray-900 truncate">
-                            {prodImageFile?.name || 'Selected Image'}
+                            {prodImageFile?.name || (editingProduct ? 'Current Product Photo' : 'Selected Image')}
                           </p>
                           <p className="text-[11px] text-gray-500">
                             {prodImageFile
                               ? `${(prodImageFile.size / 1024).toFixed(1)} KB`
+                              : editingProduct
+                              ? 'Click X to replace photo'
                               : 'Ready for upload'}
                           </p>
                         </div>
@@ -1079,24 +1273,35 @@ const MasterCatalogueManager: React.FC<MasterCatalogueManagerProps> = ({ adminId
                         </button>
                       </div>
                     ) : (
-                      <div
-                        onClick={() => prodFileInputRef.current?.click()}
-                        className="border-2 border-dashed border-gray-300 hover:border-emerald-500 rounded-xl p-4 text-center cursor-pointer bg-gray-50/50 hover:bg-emerald-50/10 transition-all group"
-                      >
-                        <input
-                          ref={prodFileInputRef}
-                          type="file"
-                          accept="image/*"
-                          onChange={handleProdFileChange}
-                          className="hidden"
-                        />
-                        <UploadCloud className="w-8 h-8 text-gray-400 group-hover:text-emerald-600 mx-auto mb-1 transition-colors" />
-                        <p className="text-xs font-semibold text-gray-700">
-                          Click to upload product image
-                        </p>
-                        <p className="text-[10px] text-gray-400 mt-0.5">
-                          PNG, JPG, WEBP up to 5MB
-                        </p>
+                      <div className="space-y-2">
+                        <div
+                          onClick={() => prodFileInputRef.current?.click()}
+                          className="border-2 border-dashed border-gray-300 hover:border-emerald-500 rounded-xl p-4 text-center cursor-pointer bg-gray-50/50 hover:bg-emerald-50/10 transition-all group"
+                        >
+                          <input
+                            ref={prodFileInputRef}
+                            type="file"
+                            accept="image/*"
+                            onChange={handleProdFileChange}
+                            className="hidden"
+                          />
+                          <UploadCloud className="w-8 h-8 text-gray-400 group-hover:text-emerald-600 mx-auto mb-1 transition-colors" />
+                          <p className="text-xs font-semibold text-gray-700">
+                            Click to upload product image
+                          </p>
+                          <p className="text-[10px] text-gray-400 mt-0.5">
+                            PNG, JPG, WEBP up to 5MB
+                          </p>
+                        </div>
+                        {editingProduct?.imageUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setProdImagePreview(editingProduct.imageUrl)}
+                            className="text-[11px] font-medium text-emerald-600 hover:underline cursor-pointer"
+                          >
+                            Restore current photo
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
@@ -1157,10 +1362,7 @@ const MasterCatalogueManager: React.FC<MasterCatalogueManagerProps> = ({ adminId
                 <button
                   type="button"
                   disabled={isUploadingProdImage}
-                  onClick={() => {
-                    setIsCreateProdModalOpen(false);
-                    removeProdImage();
-                  }}
+                  onClick={closeProdModal}
                   className="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-lg cursor-pointer"
                 >
                   Cancel
@@ -1173,10 +1375,10 @@ const MasterCatalogueManager: React.FC<MasterCatalogueManagerProps> = ({ adminId
                   {isUploadingProdImage ? (
                     <>
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      Uploading & Adding...
+                      {editingProduct ? 'Updating...' : 'Uploading & Adding...'}
                     </>
                   ) : (
-                    'Add Product'
+                    editingProduct ? 'Update Product' : 'Add Product'
                   )}
                 </button>
               </div>

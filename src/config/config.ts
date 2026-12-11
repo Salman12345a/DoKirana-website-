@@ -59,6 +59,8 @@ const config = {
       subscriptions: '/api/operator/me/subscriptions',
       actionRequiredSubscriptions: '/api/operator/me/subscriptions/action-required',
       startTrial: '/api/operator/me/subscriptions/start-trial',
+      affiliates: '/api/operator/me/affiliates',
+      affiliatesUpload: '/api/operator/me/affiliates/upload',
     },
 
     // ── Operators Club Merchant / Partner API ──

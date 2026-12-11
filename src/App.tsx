@@ -24,6 +24,7 @@ import CreateAffiliateProduct from "./pages/CreateAffiliateProduct";
 import RestaurantManagementPage from "./pages/RestaurantManagementPage";
 import RestaurantProductsScreen from "./pages/RestaurantProductsScreen";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
+import MindDoodlersPrivacyPolicy from "./pages/MindDoodlersPrivacyPolicy";
 import CustomerTerms from "./pages/CustomerTerms";
 import AuthGuard from "./components/AuthGuard";
 import { useEffect } from "react";
@@ -40,6 +41,7 @@ import OperatorRiders from "./pages/operator/OperatorRiders";
 import OperatorEarnings from "./pages/operator/OperatorEarnings";
 import OperatorProfile from "./pages/operator/OperatorProfile";
 import OperatorSettlements from "./pages/operator/OperatorSettlements";
+import OperatorAffiliates from "./pages/operator/OperatorAffiliates";
 import OperatorGuard from "./components/operator/OperatorGuard";
 import OperatorLayout from "./components/operator/OperatorLayout";
 
@@ -91,6 +93,8 @@ const App = () => (
             <Route path="/cancellations-and-refunds" element={<CancellationsAndRefunds />} />
             <Route path="/shipping-policy" element={<ShippingPolicy />} />
             <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+            <Route path="/minddoodlers/privacy-policy" element={<MindDoodlersPrivacyPolicy />} />
+            <Route path="/minddoodlers-privacy-policy" element={<MindDoodlersPrivacyPolicy />} />
             <Route path="/terms" element={<CustomerTerms />} />
             
             {/* Admin Routes */}
@@ -148,6 +152,16 @@ const App = () => (
                 <OperatorGuard>
                   <OperatorLayout title="Rider Fleet" subtitle="Active delivery personnel registered in your zone">
                     <OperatorRiders />
+                  </OperatorLayout>
+                </OperatorGuard>
+              }
+            />
+            <Route
+              path="/operator/affiliates"
+              element={
+                <OperatorGuard>
+                  <OperatorLayout title="Local Affiliates" subtitle="Manage your 2 pincode-exclusive affiliate banner slots">
+                    <OperatorAffiliates />
                   </OperatorLayout>
                 </OperatorGuard>
               }

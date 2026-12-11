@@ -394,6 +394,28 @@ const createDefaultCategory = async (categoryData: { name: string; description?:
   return response.json();
 };
 
+const updateDefaultCategory = async (
+  categoryId: string,
+  categoryData: { name?: string; description?: string; imageUrl?: string; isActive?: boolean }
+): Promise<DefaultCategory> => {
+  const adminToken = localStorage.getItem(config.auth.tokenStorageKey);
+  const response = await fetch(`${config.api.baseUrl}/api/admin/default-categories/${categoryId}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(adminToken ? { 'Authorization': `Bearer ${adminToken}` } : {}),
+    },
+    body: JSON.stringify(categoryData),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.message || errorData.error || 'Failed to update default category on server');
+  }
+
+  return response.json();
+};
+
 const deleteDefaultCategory = async (categoryId: string): Promise<any> => {
   const adminToken = localStorage.getItem(config.auth.tokenStorageKey);
   const response = await fetch(`${config.api.baseUrl}/api/admin/default-categories/${categoryId}`, {
@@ -439,6 +461,38 @@ const createDefaultProduct = async (productData: {
   return response.json();
 };
 
+const updateDefaultProduct = async (
+  productId: string,
+  productData: {
+    name?: string;
+    description?: string;
+    suggestedPrice?: number;
+    quantity?: string;
+    unit?: string;
+    defaultCategory?: string;
+    isPacket?: boolean;
+    imageUrl?: string;
+    isActive?: boolean;
+  }
+): Promise<DefaultProduct> => {
+  const adminToken = localStorage.getItem(config.auth.tokenStorageKey);
+  const response = await fetch(`${config.api.baseUrl}/api/admin/default-products/${productId}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(adminToken ? { 'Authorization': `Bearer ${adminToken}` } : {}),
+    },
+    body: JSON.stringify(productData),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.message || errorData.error || 'Failed to update default product on server');
+  }
+
+  return response.json();
+};
+
 const deleteDefaultProduct = async (productId: string): Promise<any> => {
   const adminToken = localStorage.getItem(config.auth.tokenStorageKey);
   const response = await fetch(`${config.api.baseUrl}/api/admin/default-products/${productId}`, {
@@ -468,10 +522,12 @@ export const inventoryService = {
   deleteCustomProduct,
   getAllDefaultCategories,
   createDefaultCategory,
+  updateDefaultCategory,
   deleteDefaultCategory,
   importDefaultCategories,
   getDefaultProductsForCategory,
   createDefaultProduct,
+  updateDefaultProduct,
   deleteDefaultProduct,
   importDefaultProducts,
 };

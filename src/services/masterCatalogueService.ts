@@ -136,6 +136,71 @@ export const masterCatalogueService = {
   },
 
   /**
+   * Update a category in the master catalogue (server DefaultCategory + local cache)
+   */
+  async updateAdminCustomCategory(
+    adminId: string,
+    categoryId: string,
+    data: { name: string; description?: string; imageUrl: string; isCustom?: boolean }
+  ): Promise<MasterCategory> {
+    const trimmedName = data.name.trim();
+    const trimmedDesc = data.description?.trim() || '';
+    const img =
+      data.imageUrl?.trim() ||
+      'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&q=80&w=400';
+
+    const existingCats = this.getAdminCustomCategories(adminId);
+    const localCat = existingCats.find(c => c._id === categoryId);
+
+    if (categoryId.startsWith('custom_cat_')) {
+      const updatedLocal: MasterCategory = {
+        _id: categoryId,
+        name: trimmedName,
+        description: trimmedDesc,
+        imageUrl: img,
+        isCustom: true,
+        adminId,
+        isActive: localCat?.isActive ?? true,
+        createdAt: localCat?.createdAt,
+      };
+      this.saveAdminCustomCategories(
+        adminId,
+        existingCats.map(c => (c._id === categoryId ? updatedLocal : c))
+      );
+      return updatedLocal;
+    }
+
+    const serverCat = await inventoryService.updateDefaultCategory(categoryId, {
+      name: trimmedName,
+      description: trimmedDesc,
+      imageUrl: img,
+    });
+
+    const isCustom =
+      data.isCustom ?? (Boolean(localCat) || (serverCat.description?.includes('[Custom]') ?? false));
+
+    const updatedCategory: MasterCategory = {
+      _id: serverCat._id,
+      name: serverCat.name,
+      description: serverCat.description || '',
+      imageUrl: serverCat.imageUrl,
+      isCustom,
+      adminId,
+      isActive: serverCat.isActive,
+      createdAt: localCat?.createdAt,
+    };
+
+    if (localCat) {
+      this.saveAdminCustomCategories(
+        adminId,
+        existingCats.map(c => (c._id === categoryId ? updatedCategory : c))
+      );
+    }
+
+    return updatedCategory;
+  },
+
+  /**
    * Delete a category ONLY from the master catalogue (server DefaultCategory + local cache).
    * Does NOT affect already-imported branch categories/products.
    */
@@ -214,6 +279,99 @@ export const masterCatalogueService = {
     this.saveAdminCustomProducts(adminId, [newProduct, ...existing.filter(p => p._id !== newProduct._id)]);
 
     return newProduct;
+  },
+
+  /**
+   * Update a product in the master catalogue (server DefaultProduct + local cache)
+   */
+  async updateAdminCustomProduct(
+    adminId: string,
+    productId: string,
+    data: {
+      name: string;
+      description?: string;
+      suggestedPrice: number;
+      quantity?: string;
+      unit: string;
+      categoryId: string;
+      categoryName?: string;
+      imageUrl: string;
+      isPacket?: boolean;
+      isCustom?: boolean;
+    }
+  ): Promise<MasterProduct> {
+    const trimmedName = data.name.trim();
+    const trimmedDesc = data.description?.trim() || '';
+    const img =
+      data.imageUrl?.trim() ||
+      'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&q=80&w=400';
+    const qty = data.quantity?.trim() || '1';
+    const unit = data.unit.trim() || 'kg';
+
+    const existingProds = this.getAdminCustomProducts(adminId);
+    const localProd = existingProds.find(p => p._id === productId);
+
+    if (productId.startsWith('custom_prod_')) {
+      const updatedLocal: MasterProduct = {
+        _id: productId,
+        name: trimmedName,
+        description: trimmedDesc,
+        suggestedPrice: Number(data.suggestedPrice) || 0,
+        quantity: qty,
+        unit,
+        categoryId: data.categoryId,
+        categoryName: data.categoryName ?? localProd?.categoryName,
+        imageUrl: img,
+        isPacket: Boolean(data.isPacket),
+        isCustom: true,
+        adminId,
+        isActive: localProd?.isActive ?? true,
+        createdAt: localProd?.createdAt,
+      };
+      this.saveAdminCustomProducts(
+        adminId,
+        existingProds.map(p => (p._id === productId ? updatedLocal : p))
+      );
+      return updatedLocal;
+    }
+
+    const serverProd = await inventoryService.updateDefaultProduct(productId, {
+      name: trimmedName,
+      description: trimmedDesc,
+      suggestedPrice: Number(data.suggestedPrice) || 0,
+      quantity: qty,
+      unit,
+      isPacket: Boolean(data.isPacket),
+      imageUrl: img,
+    });
+
+    const isCustom = data.isCustom ?? Boolean(localProd);
+
+    const updatedProduct: MasterProduct = {
+      _id: serverProd._id,
+      name: serverProd.name,
+      description: serverProd.description || '',
+      suggestedPrice: serverProd.suggestedPrice ?? 0,
+      quantity: serverProd.quantity || qty,
+      unit: serverProd.unit || unit,
+      categoryId: data.categoryId,
+      categoryName: serverProd.defaultCategory?.name || data.categoryName,
+      imageUrl: serverProd.imageUrl,
+      isPacket: Boolean(serverProd.isPacket),
+      isCustom,
+      adminId,
+      isActive: serverProd.isActive,
+      createdAt: localProd?.createdAt,
+    };
+
+    if (localProd) {
+      this.saveAdminCustomProducts(
+        adminId,
+        existingProds.map(p => (p._id === productId ? updatedProduct : p))
+      );
+    }
+
+    return updatedProduct;
   },
 
   /**

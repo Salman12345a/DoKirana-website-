@@ -1,10 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Edit, Trash2, ExternalLink, UtensilsCrossed, Store, Layers, Sparkles } from 'lucide-react';
-import affiliateService, { AffiliateProduct } from '../services/affiliateService';
+import { UtensilsCrossed, Layers, Sparkles } from 'lucide-react';
 import restaurantMenuService from '../services/restaurantMenuService';
-import EditAffiliateProductModal from '../components/EditAffiliateProductModal';
-import ConfirmDialog from '../components/ConfirmDialog';
 import MasterCatalogueManager from '../components/admin/MasterCatalogueManager';
 import config from '../config/config';
 import { fetchDeliveredOrders, fetchActiveCustomers, fetchActiveBranches } from '../services/statsService';
@@ -29,7 +26,7 @@ const AdminDashboard = () => {
   const [adminData, setAdminData] = useState<AdminData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
-  const [currentView, setCurrentView] = useState<'dashboard' | 'masterCatalogue' | 'affiliatesDashboard' | 'inactiveAffiliateProducts'>('dashboard');
+  const [currentView, setCurrentView] = useState<'dashboard' | 'masterCatalogue'>('dashboard');
 
   // Branch verification states
   const [branchId, setBranchId] = useState('');
@@ -40,21 +37,6 @@ const AdminDashboard = () => {
   const [restaurantId, setRestaurantId] = useState('');
   const [isVerifyingRestaurant, setIsVerifyingRestaurant] = useState(false);
   const [restaurantVerificationError, setRestaurantVerificationError] = useState('');
-
-  // Affiliate products state
-  const [activeAffiliateProducts, setActiveAffiliateProducts] = useState<AffiliateProduct[]>([]);
-  const [inactiveAffiliateProducts, setInactiveAffiliateProducts] = useState<AffiliateProduct[]>([]);
-  const [isLoadingAffiliateProducts, setIsLoadingAffiliateProducts] = useState(false);
-  const [affiliateProductsError, setAffiliateProductsError] = useState('');
-
-  // Edit modal state
-  const [editModalOpen, setEditModalOpen] = useState(false);
-  const [productToEdit, setProductToEdit] = useState<AffiliateProduct | null>(null);
-
-  // Delete confirmation state
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [productToDelete, setProductToDelete] = useState<AffiliateProduct | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
 
   // Quick Stats state
   const [deliveredOrders, setDeliveredOrders] = useState<number>(0);
@@ -210,182 +192,6 @@ const AdminDashboard = () => {
     }
   };
 
-  const handleEditProduct = (product: AffiliateProduct) => {
-    setProductToEdit(product);
-    setEditModalOpen(true);
-  };
-
-  const handleProductUpdated = (updatedProduct: AffiliateProduct) => {
-    if (updatedProduct.isActive) {
-      setActiveAffiliateProducts(prev => 
-        prev.map(p => p._id === updatedProduct._id ? updatedProduct : p)
-      );
-      setInactiveAffiliateProducts(prev => prev.filter(p => p._id !== updatedProduct._id));
-    } else {
-      setInactiveAffiliateProducts(prev => 
-        prev.map(p => p._id === updatedProduct._id ? updatedProduct : p)
-      );
-      setActiveAffiliateProducts(prev => prev.filter(p => p._id !== updatedProduct._id));
-    }
-    setEditModalOpen(false);
-    setProductToEdit(null);
-  };
-
-  const handleDeleteProduct = (product: AffiliateProduct) => {
-    setProductToDelete(product);
-    setDeleteDialogOpen(true);
-  };
-
-  const confirmDeleteProduct = async () => {
-    if (!productToDelete) return;
-    setIsDeleting(true);
-    try {
-      await affiliateService.deleteProduct(productToDelete._id);
-      setActiveAffiliateProducts(prev => prev.filter(p => p._id !== productToDelete._id));
-      setInactiveAffiliateProducts(prev => [...prev, { ...productToDelete, isActive: false }]);
-    } catch (error) {
-      console.error('Failed to deactivate product:', error);
-      setAffiliateProductsError('Failed to deactivate product. Please try again.');
-    } finally {
-      setIsDeleting(false);
-      setDeleteDialogOpen(false);
-      setProductToDelete(null);
-    }
-  };
-
-  const fetchAffiliateProducts = async () => {
-    setIsLoadingAffiliateProducts(true);
-    setAffiliateProductsError('');
-    try {
-      const products = await affiliateService.getProducts();
-      setActiveAffiliateProducts(products.filter(p => p.isActive));
-      setInactiveAffiliateProducts(products.filter(p => !p.isActive));
-    } catch (error) {
-      console.error('Failed to fetch affiliate products:', error);
-      setAffiliateProductsError('Failed to load affiliate products.');
-    } finally {
-      setIsLoadingAffiliateProducts(false);
-    }
-  };
-
-  const renderAffiliatesDashboardView = () => (
-    <div className="bg-white rounded-lg shadow-md p-6">
-      <div className="flex justify-between items-center mb-4">
-        <h2 className="text-2xl font-bold">Affiliate Products</h2>
-        <div>
-          <button
-            onClick={() => setCurrentView('inactiveAffiliateProducts')}
-            className="text-sm text-dokirana-primary hover:underline mr-4"
-          >
-            View Inactive Products ({inactiveAffiliateProducts.length})
-          </button>
-          <button
-            onClick={() => navigate('/create-affiliate-product')}
-            className="bg-dokirana-primary text-white py-2 px-4 rounded-md hover:bg-dokirana-secondary transition-colors"
-          >
-            Create New Product
-          </button>
-        </div>
-      </div>
-
-      {isLoadingAffiliateProducts ? (
-        <p>Loading products...</p>
-      ) : affiliateProductsError ? (
-        <p className="text-red-500">{affiliateProductsError}</p>
-      ) : activeAffiliateProducts.length === 0 ? (
-        <p>No active affiliate products found.</p>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Product</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Link</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {activeAffiliateProducts.map((product) => (
-                <tr key={product._id}>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="flex items-center">
-                      <div className="flex-shrink-0 h-10 w-10">
-                        <img className="h-10 w-10 rounded-full object-cover" src={product.imageUrl} alt={product.name} />
-                      </div>
-                      <div className="ml-4">
-                        <div className="text-sm font-medium text-gray-900">{product.name}</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <a href={product.affiliateLink} target="_blank" rel="noopener noreferrer" className="text-dokirana-primary hover:underline">
-                      <ExternalLink className="h-4 w-4 inline-block" /> View Link
-                    </a>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                    <button onClick={() => handleEditProduct(product)} className="text-indigo-600 hover:text-indigo-900 mr-4"><Edit className="h-5 w-5" /></button>
-                    <button onClick={() => handleDeleteProduct(product)} className="text-red-600 hover:text-red-900"><Trash2 className="h-5 w-5" /></button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <button onClick={() => setCurrentView('dashboard')} className="mt-4 text-sm text-dokirana-primary hover:underline">Back to Dashboard</button>
-    </div>
-  );
-
-  const renderInactiveAffiliateProductsView = () => (
-    <div className="bg-white rounded-lg shadow-md p-6">
-      <h2 className="text-2xl font-bold mb-4">Inactive Affiliate Products</h2>
-      {isLoadingAffiliateProducts ? (
-        <p>Loading products...</p>
-      ) : affiliateProductsError ? (
-        <p className="text-red-500">{affiliateProductsError}</p>
-      ) : inactiveAffiliateProducts.length === 0 ? (
-        <p>No inactive affiliate products found.</p>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Product</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Link</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {inactiveAffiliateProducts.map((product) => (
-                <tr key={product._id}>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="flex items-center">
-                      <div className="flex-shrink-0 h-10 w-10">
-                        <img className="h-10 w-10 rounded-full object-cover" src={product.imageUrl} alt={product.name} />
-                      </div>
-                      <div className="ml-4">
-                        <div className="text-sm font-medium text-gray-900">{product.name}</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <a href={product.affiliateLink} target="_blank" rel="noopener noreferrer" className="text-dokirana-primary hover:underline">
-                      <ExternalLink className="h-4 w-4 inline-block" /> View Link
-                    </a>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                    <button onClick={() => handleEditProduct(product)} className="text-indigo-600 hover:text-indigo-900"><Edit className="h-5 w-5" /></button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <button onClick={() => setCurrentView('affiliatesDashboard')} className="mt-4 text-sm text-dokirana-primary hover:underline">Back to Active Products</button>
-    </div>
-  );
-
   const renderDashboardView = () => {
     if (isLoading) return <p>Loading dashboard...</p>;
     if (error) return <p className="text-red-500">{error}</p>;
@@ -513,19 +319,6 @@ const AdminDashboard = () => {
                 <Layers className="w-3.5 h-3.5" />
                 Master Catalogue
               </button>
-              <button
-                onClick={() => {
-                  fetchAffiliateProducts();
-                  setCurrentView('affiliatesDashboard');
-                }}
-                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
-                  currentView === 'affiliatesDashboard' || currentView === 'inactiveAffiliateProducts'
-                    ? 'bg-white text-dokirana-primary shadow-xs'
-                    : 'text-white/80 hover:text-white hover:bg-white/10'
-                }`}
-              >
-                Affiliates
-              </button>
             </nav>
           </div>
           <button
@@ -542,37 +335,7 @@ const AdminDashboard = () => {
         {currentView === 'masterCatalogue' && adminData && (
           <MasterCatalogueManager adminId={adminData._id} adminName={adminData.name} />
         )}
-        {currentView === 'affiliatesDashboard' && renderAffiliatesDashboardView()}
-        {currentView === 'inactiveAffiliateProducts' && renderInactiveAffiliateProductsView()}
       </main>
-      
-      {productToEdit && (
-        <EditAffiliateProductModal
-          product={productToEdit}
-          isOpen={editModalOpen}
-          onClose={() => {
-            setEditModalOpen(false);
-            setProductToEdit(null);
-          }}
-          onSuccess={handleProductUpdated}
-        />
-      )}
-      
-      {productToDelete && (
-        <ConfirmDialog
-          isOpen={deleteDialogOpen}
-          title="Deactivate Affiliate Product"
-          message={`Are you sure you want to deactivate the affiliate product "${productToDelete.name}"? This will make it unavailable on the platform.`}
-          confirmLabel="Deactivate"
-          cancelLabel="Cancel"
-          onConfirm={confirmDeleteProduct}
-          onCancel={() => {
-            setDeleteDialogOpen(false);
-            setProductToDelete(null);
-          }}
-          isProcessing={isDeleting}
-        />
-      )}
     </div>
   );
 };

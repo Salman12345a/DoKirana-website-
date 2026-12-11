@@ -500,3 +500,100 @@ export const renewPartnerSubscription = (
     method: "POST",
     body: JSON.stringify(payload || {}),
   });
+
+// ── Operator Local Affiliates (2 reserved slides per pincode) ──
+
+export interface OperatorAffiliateSlide {
+  _id: string;
+  name: string;
+  imageUrl: string;
+  affiliateLink: string;
+  ownerType: "operator" | "platform";
+  pincode: string;
+  displayOrder: number;
+  isActive: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface OperatorAffiliatesResponse {
+  status: string;
+  data: {
+    pincode: string;
+    city: string;
+    area: string;
+    maxSlots: number;
+    totalCount: number;
+    activeCount: number;
+    platformDefaultSlides: number;
+    slides: OperatorAffiliateSlide[];
+  };
+}
+
+export const getOperatorAffiliates = () =>
+  apiCall<OperatorAffiliatesResponse>(config.api.operator.affiliates);
+
+export const uploadOperatorAffiliateBanner = async (
+  file: File
+): Promise<{ status: string; data: { imageUrl: string; key: string } }> => {
+  const token = getOperatorToken();
+  const formData = new FormData();
+  formData.append("banner", file);
+
+  const res = await fetch(`${BASE}${config.api.operator.affiliatesUpload}`, {
+    method: "POST",
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: formData,
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (res.status === 401 || res.status === 403) {
+      clearOperatorSession();
+      window.location.replace("/operator/login");
+    }
+    throw new Error(data.message || `Banner upload failed: ${res.status}`);
+  }
+  return data;
+};
+
+export const createOperatorAffiliate = (payload: {
+  name: string;
+  imageUrl: string;
+  affiliateLink: string;
+  displayOrder?: number;
+  isActive?: boolean;
+}) =>
+  apiCall<{ status: string; message: string; data: OperatorAffiliateSlide }>(
+    config.api.operator.affiliates,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
+
+export const updateOperatorAffiliate = (
+  affiliateId: string,
+  payload: {
+    name?: string;
+    imageUrl?: string;
+    affiliateLink?: string;
+    displayOrder?: number;
+    isActive?: boolean;
+  }
+) =>
+  apiCall<{ status: string; message: string; data: OperatorAffiliateSlide }>(
+    `${config.api.operator.affiliates}/${affiliateId}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }
+  );
+
+export const deleteOperatorAffiliate = (affiliateId: string) =>
+  apiCall<{ status: string; message: string }>(
+    `${config.api.operator.affiliates}/${affiliateId}`,
+    {
+      method: "DELETE",
+    }
+  );
